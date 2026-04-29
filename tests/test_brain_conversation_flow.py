@@ -281,4 +281,4 @@ class TestGenerateReplyUnit:
     def test_llm_exception_returns_safe_fallback(self, brand, mock_groq):
         mock_groq.raise_exc = Exception("LLM is down")
         result = generate_reply("hello", [], brand, "Priya")
-        assert result == _SAFE_FALLBACK
+        assert result.message == _SAFE_FALLBACK

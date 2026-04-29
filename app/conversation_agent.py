@@ -13,6 +13,10 @@ The AI is grounded strictly in brand knowledge — it cannot invent claims,
 offer unauthorised discounts, or make medical/therapeutic promises.
 """
 
+import json
+import re
+from typing import NamedTuple
+
 from app.llm import chat, chat_messages
 
 
@@ -101,6 +105,67 @@ _SAFE_FALLBACK = (
     "That's a fair question — let me make sure I give you the right answer rather than guess. "
     "Could you tell me a bit more about your specific concern? I want to be genuinely useful here."
 )
+
+# Appended to every system prompt — asks the AI to surface its reasoning as structured data
+_STRUCTURED_SUFFIX = """
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+OUTPUT FORMAT (mandatory)
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Reply with a single JSON object — no markdown, no preamble, nothing else:
+{
+  "stage":   "<CURIOUS|CONSIDERING|OBJECTING|READY|COLD>",
+  "emotion": "<neutral|curious|frustrated|excited|hesitant|satisfied>",
+  "message": "<your WhatsApp reply, exactly as the customer will see it>"
+}
+
+stage  — your honest read of where this customer is in the buying journey
+emotion — dominant emotional tone you detected in their message
+message — the actual reply (follows all rules above: max 3 short paragraphs, no lists)"""
+
+
+class ReplyResult(NamedTuple):
+    message: str   # the text sent to the customer
+    stage:   str   # CURIOUS / CONSIDERING / OBJECTING / READY / COLD / ""
+    emotion: str   # neutral / curious / frustrated / excited / hesitant / satisfied / ""
+
+
+def _parse_structured(raw: str) -> tuple[str, str, str]:
+    """
+    Extract (message, stage, emotion) from structured AI output.
+    Falls back gracefully to (raw, "", "") if the output is not valid JSON —
+    this keeps tests and edge cases working without crashing.
+    """
+    try:
+        clean = re.sub(r"```json\s*|\s*```", "", raw).strip()
+        match = re.search(r"\{.*\}", clean, re.DOTALL)
+        if match:
+            data = json.loads(match.group())
+            message = data.get("message", "").strip()
+            if message:
+                return message, data.get("stage", ""), data.get("emotion", "")
+    except Exception:
+        pass
+    return raw.strip(), "", ""
+
+
+def _pick_tier(history: list, customer_profile: dict | None, strategy: dict | None) -> str:
+    """
+    Use the reasoning model (DeepSeek R1 on Groq) for complex conversations
+    where internal chain-of-thought meaningfully improves reply quality.
+    Simple / cold messages stay on the fast model to preserve WhatsApp-speed feel.
+    """
+    if customer_profile:
+        if customer_profile.get("total_sessions", 0) > 1:
+            return "reasoning"   # returning customer — more context to reason about
+        if customer_profile.get("objections_seen"):
+            return "reasoning"   # has raised objections before — needs more nuance
+    if strategy and strategy.get("stage") in ("OBJECTING", "CONSIDERING"):
+        return "reasoning"
+    if len(history) > 4:
+        return "reasoning"       # deep conversation — more going on than a quick reply can handle
+    return "fast"
 
 
 def is_opt_out(message: str) -> bool:
@@ -239,9 +304,14 @@ def generate_reply(
     strategy: dict | None = None,
     customer_profile: dict | None = None,
     advisor_name: str | None = None,
-) -> str:
+) -> ReplyResult:
     """
     Generate a strategically crafted, human-like reply.
+
+    Returns ReplyResult(message, stage, emotion):
+      - message: the text to send to the customer
+      - stage:   AI's read of the customer's buying stage (CURIOUS/CONSIDERING/OBJECTING/READY/COLD)
+      - emotion: dominant emotional tone detected (neutral/curious/frustrated/excited/hesitant/satisfied)
 
     history: list of {"role": "customer"|"assistant", "message": "..."}, oldest first.
     detected_language: if customer replied in a non-English language, respond in it.
@@ -290,7 +360,7 @@ def generate_reply(
         checkout_url=brand.get("checkout_url", ""),
         language=lang,
         advisor_name=advisor_name or brand.get("advisor_name") or "your advisor",
-    ) + strategy_context + history_context
+    ) + strategy_context + history_context + _STRUCTURED_SUFFIX
 
     messages = [{"role": "system", "content": system}]
 
@@ -300,10 +370,16 @@ def generate_reply(
 
     messages.append({"role": "user", "content": incoming})
 
+    tier = _pick_tier(history, customer_profile, strategy)
+    # Reasoning tier needs more tokens: thinking trace + JSON reply
+    max_tok = 800 if tier == "reasoning" else 450
+
     try:
-        return chat_messages("fast", messages[0]["content"], messages[1:], max_tokens=350)
+        raw = chat_messages(tier, messages[0]["content"], messages[1:], max_tokens=max_tok)
+        message, stage, emotion = _parse_structured(raw)
+        return ReplyResult(message=message, stage=stage, emotion=emotion)
     except Exception:
-        return _SAFE_FALLBACK
+        return ReplyResult(message=_SAFE_FALLBACK, stage="", emotion="")
 
 
 def generate_conversation_brief(

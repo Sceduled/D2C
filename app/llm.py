@@ -6,15 +6,21 @@ Priority order (first configured wins):
   2. OpenAI            — OPENAI_API_KEY
   3. Groq / LLaMA      — GROQ_API_KEY  (current default)
 
-Each provider maps to two tiers:
-  "fast"   — cheap, low-latency model  (message gen, replies, voice scripts)
-  "smart"  — best reasoning model      (strategy building only)
+Each provider maps to three tiers:
+  "fast"      — cheap, low-latency model  (message gen, replies, voice scripts)
+  "smart"     — best reasoning model      (strategy building only)
+  "reasoning" — model with extended thinking before answering
+                Groq → DeepSeek R1 (strips <think> blocks automatically)
+                Anthropic/OpenAI → falls back to smart model
 
 Usage:
   from app.llm import chat
-  response = chat("smart", system_prompt, user_prompt)
-  response = chat("fast",  system_prompt, user_prompt)
+  response = chat("smart",     system_prompt, user_prompt)
+  response = chat("fast",      system_prompt, user_prompt)
+  response = chat("reasoning", system_prompt, user_prompt)
 """
+
+import re
 
 from app.config import settings
 
@@ -25,18 +31,26 @@ from app.config import settings
 
 _MODELS = {
     "anthropic": {
-        "fast":  "claude-haiku-4-5-20251001",
-        "smart": "claude-sonnet-4-6",
+        "fast":      "claude-haiku-4-5-20251001",
+        "smart":     "claude-sonnet-4-6",
+        "reasoning": "claude-sonnet-4-6",   # Sonnet reasons well natively
     },
     "openai": {
-        "fast":  "gpt-4o-mini",
-        "smart": "gpt-4o",
+        "fast":      "gpt-4o-mini",
+        "smart":     "gpt-4o",
+        "reasoning": "gpt-4o",
     },
     "groq": {
-        "fast":  "llama-3.3-70b-versatile",
-        "smart": "llama-3.3-70b-versatile",
+        "fast":      "llama-3.3-70b-versatile",
+        "smart":     "llama-3.3-70b-versatile",
+        "reasoning": "deepseek-r1-distill-llama-70b",   # thinks before replying
     },
 }
+
+
+def _strip_thinking(text: str) -> str:
+    """Remove DeepSeek R1 <think>...</think> reasoning trace from output."""
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
 
 
 def _active_provider() -> str:
@@ -52,30 +66,38 @@ def _active_provider() -> str:
 
 
 def chat(tier: str, system: str, user: str, max_tokens: int = 600) -> str:
-    """Single-turn chat. tier: 'fast' or 'smart'."""
+    """Single-turn chat. tier: 'fast', 'smart', or 'reasoning'."""
     provider = _active_provider()
     model = _MODELS[provider][tier]
     messages = [{"role": "user", "content": user}]
     if provider == "anthropic":
-        return _anthropic(model, system, messages, max_tokens)
-    if provider == "openai":
-        return _openai(model, system, messages, max_tokens)
-    return _groq(model, system, messages, max_tokens)
+        result = _anthropic(model, system, messages, max_tokens)
+    elif provider == "openai":
+        result = _openai(model, system, messages, max_tokens)
+    else:
+        result = _groq(model, system, messages, max_tokens)
+    if tier == "reasoning" and provider == "groq":
+        result = _strip_thinking(result)
+    return result
 
 
 def chat_messages(tier: str, system: str, messages: list[dict], max_tokens: int = 600) -> str:
     """
     Multi-turn chat — pass the full messages list (role/content dicts).
     Used by conversation_agent where history turns are included.
-    tier: 'fast' or 'smart'
+    tier: 'fast', 'smart', or 'reasoning'
     """
     provider = _active_provider()
     model = _MODELS[provider][tier]
     if provider == "anthropic":
-        return _anthropic(model, system, messages, max_tokens)
-    if provider == "openai":
-        return _openai(model, system, messages, max_tokens)
-    return _groq(model, system, messages, max_tokens)
+        result = _anthropic(model, system, messages, max_tokens)
+    elif provider == "openai":
+        result = _openai(model, system, messages, max_tokens)
+    else:
+        result = _groq(model, system, messages, max_tokens)
+    if tier == "reasoning" and provider == "groq":
+        result = _strip_thinking(result)
+    return result
 
 
 # ---------------------------------------------------------------------------

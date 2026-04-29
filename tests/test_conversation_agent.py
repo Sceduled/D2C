@@ -129,13 +129,13 @@ class TestDetectLanguage:
 class TestGenerateReply:
     def test_returns_groq_response(self, mock_groq, brand):
         mock_groq.queue("Thanks for asking — here's what I'd suggest.")
-        reply = generate_reply("Tell me more", [], brand, customer_name="Priya")
-        assert reply == "Thanks for asking — here's what I'd suggest."
+        result = generate_reply("Tell me more", [], brand, customer_name="Priya")
+        assert result.message == "Thanks for asking — here's what I'd suggest."
 
     def test_falls_back_when_groq_fails(self, mock_groq, brand):
         mock_groq.raise_exc = RuntimeError("api down")
-        reply = generate_reply("Tell me more", [], brand, customer_name="Priya")
-        assert reply == _SAFE_FALLBACK
+        result = generate_reply("Tell me more", [], brand, customer_name="Priya")
+        assert result.message == _SAFE_FALLBACK
 
     def test_history_truncated_to_last_10(self, mock_groq, brand):
         mock_groq.queue("ok")

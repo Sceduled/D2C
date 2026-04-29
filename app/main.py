@@ -632,21 +632,25 @@ async def whatsapp_message_received(request: Request):
     record_sequence_outcome(seq["id"], "engaged")
 
     advisor_name = brand.get("advisor_name")
-    reply = generate_reply(text, history, brand, customer_name,
-                           detected_language=detected_lang,
-                           strategy=seq_strategy,
-                           customer_profile=cust_profile,
-                           advisor_name=advisor_name)
+    result = generate_reply(text, history, brand, customer_name,
+                            detected_language=detected_lang,
+                            strategy=seq_strategy,
+                            customer_profile=cust_profile,
+                            advisor_name=advisor_name)
+    reply = result.message
+    if result.stage:
+        print(f"[conversation] seq {seq['id']} stage={result.stage} emotion={result.emotion}")
 
     # Guardrail: validate → retry once if needed
     ok, reason = validate(reply, brand)
     if not ok:
         retry_text = f"{text} [Note: avoid phrases like '{reason}']"
-        reply = generate_reply(retry_text, history, brand, customer_name,
-                               detected_language=detected_lang,
-                               strategy=seq_strategy,
-                               customer_profile=cust_profile,
-                               advisor_name=advisor_name)
+        result = generate_reply(retry_text, history, brand, customer_name,
+                                detected_language=detected_lang,
+                                strategy=seq_strategy,
+                                customer_profile=cust_profile,
+                                advisor_name=advisor_name)
+        reply = result.message
 
     # Human-feel delay: simulate typing time before the reply lands
     if settings.send_live:
