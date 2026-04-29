@@ -1,0 +1,12 @@
+{
+  "product_graph": {},
+  "forbidden_words": [],
+  "ab_test": {
+    "enabled": false,
+    "variants": ["control"],
+    "weights": [100]
+  },
+  "crm": {
+    "provider": null
+  }
+}

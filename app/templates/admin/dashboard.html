@@ -1,0 +1,63 @@
+{% extends "admin/base.html" %}
+{% set active = "dashboard" %}
+{% block title %}Overview — D2C Admin{% endblock %}
+{% block heading %}Overview{% endblock %}
+
+{% block content %}
+
+<!-- KPI Cards -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-5 mb-8">
+  {% set kpis = [
+    ("Total Sequences", stats.total_sequences, "text-slate-800"),
+    ("Active", stats.active, "text-emerald-600"),
+    ("Recovered", stats.suppressed, "text-indigo-600"),
+    ("Opted Out", stats.opted_out, "text-rose-500"),
+  ] %}
+  {% for label, value, cls in kpis %}
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+    <p class="text-xs uppercase tracking-widest text-slate-400 mb-2">{{ label }}</p>
+    <p class="text-3xl font-bold {{ cls }}">{{ value }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Second row -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-5 mb-8">
+  {% set kpis2 = [
+    ("Messages Sent", stats.messages_sent, "text-slate-800"),
+    ("Retry Pending", stats.retry_pending, "text-amber-600"),
+    ("Retry Dead", stats.retry_dead, "text-rose-600"),
+    ("Consents", stats.consents, "text-teal-600"),
+  ] %}
+  {% for label, value, cls in kpis2 %}
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+    <p class="text-xs uppercase tracking-widest text-slate-400 mb-2">{{ label }}</p>
+    <p class="text-3xl font-bold {{ cls }}">{{ value }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Recent dead retries -->
+{% if stats.dead_items %}
+<div class="bg-white rounded-2xl border border-rose-100 shadow-sm p-6">
+  <h2 class="text-sm font-semibold text-rose-600 mb-4 uppercase tracking-wider">Dead Retry Items</h2>
+  <div class="space-y-2">
+    {% for item in stats.dead_items %}
+    <div class="flex items-center justify-between text-sm bg-rose-50 rounded-lg px-4 py-3">
+      <span class="font-mono text-slate-600">{{ item.phone }}</span>
+      <span class="text-slate-500">{{ item.channel }} · attempt {{ item.attempts }}</span>
+      <span class="text-xs text-rose-400">{{ item.created_at[:16] }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Auto-refresh stats every 30s
+  setTimeout(() => location.reload(), 30000);
+</script>
+{% endblock %}

@@ -1,0 +1,45 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Environment — NEVER commit real keys
+.env
+
+# Local runtime data — keep the directories, ignore generated files
+data/sequences.db
+data/*.jsonl
+data/*.db
+logs/*.log
+logs/*.jsonl
+
+# Claude Code internal
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Admin UI build artifacts and dependencies
+admin-ui/node_modules/
+admin-ui/dist/
+
+# Generated docs
+*.pdf
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Pytest
+.pytest_cache/
+.coverage
+htmlcov/

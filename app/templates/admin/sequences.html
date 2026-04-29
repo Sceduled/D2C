@@ -1,0 +1,54 @@
+{% extends "admin/base.html" %}
+{% set active = "sequences" %}
+{% block title %}Sequences — D2C Admin{% endblock %}
+{% block heading %}Sequences{% endblock %}
+
+{% block content %}
+
+<!-- Filters -->
+<form class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 mb-6 flex flex-wrap gap-3 items-end"
+      hx-get="/admin/ui/sequences/rows"
+      hx-target="#seq-table-body"
+      hx-trigger="change, submit"
+      hx-include="this">
+  <div class="flex flex-col gap-1">
+    <label class="text-xs text-slate-500 font-medium">Phone</label>
+    <input name="phone" value="{{ filters.phone }}" placeholder="+919..."
+           class="border border-slate-200 rounded-lg px-3 py-1.5 text-sm w-40 focus:ring-2 focus:ring-indigo-400 outline-none"/>
+  </div>
+  <div class="flex flex-col gap-1">
+    <label class="text-xs text-slate-500 font-medium">Status</label>
+    <select name="status" class="border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-400 outline-none">
+      <option value="">All</option>
+      {% for s in ["active","in_conversation","suppressed","handed_off","opted_out"] %}
+      <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="bg-indigo-600 text-white text-sm font-semibold px-4 py-1.5 rounded-lg hover:bg-indigo-700 transition-colors">
+    Search
+  </button>
+  <span class="htmx-indicator ml-2 text-xs text-slate-400">Loading…</span>
+</form>
+
+<!-- Table -->
+<div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50">
+      <tr class="text-left text-xs text-slate-400 uppercase tracking-wider">
+        <th class="px-6 py-3">ID</th>
+        <th class="px-6 py-3">Customer</th>
+        <th class="px-6 py-3">Phone</th>
+        <th class="px-6 py-3">Status</th>
+        <th class="px-6 py-3">Variant</th>
+        <th class="px-6 py-3">Created</th>
+        <th class="px-6 py-3">Action</th>
+      </tr>
+    </thead>
+    <tbody id="seq-table-body" class="divide-y divide-slate-50">
+      {% include "admin/_seq_rows.html" %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}

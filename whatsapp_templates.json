@@ -1,0 +1,6 @@
+{
+  "step_0": {
+    "campaign_name": "cart_recovery_intro_v1",
+    "note": "Template body: Hi {{1}}, {{2}} — params: [customer_name, ai_message]"
+  }
+}

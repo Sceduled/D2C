@@ -1,0 +1,67 @@
+{% extends "admin/base.html" %}
+{% set active = "queue" %}
+{% block title %}Retry Queue — D2C Admin{% endblock %}
+{% block heading %}Retry Queue{% endblock %}
+
+{% block content %}
+
+<!-- Summary cards -->
+<div class="grid grid-cols-3 gap-5 mb-8">
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+    <p class="text-xs uppercase tracking-widest text-slate-400 mb-2">Pending</p>
+    <p class="text-3xl font-bold text-amber-600">{{ summary.pending }}</p>
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+    <p class="text-xs uppercase tracking-widest text-slate-400 mb-2">Dead</p>
+    <p class="text-3xl font-bold text-rose-600">{{ summary.dead }}</p>
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+    <p class="text-xs uppercase tracking-widest text-slate-400 mb-2">Succeeded</p>
+    <p class="text-3xl font-bold text-emerald-600">{{ summary.succeeded }}</p>
+  </div>
+</div>
+
+<!-- Dead items -->
+{% if summary.dead_items %}
+<div class="bg-white rounded-2xl border border-rose-100 shadow-sm overflow-hidden">
+  <div class="px-6 py-4 border-b border-rose-50 flex items-center justify-between">
+    <h2 class="text-sm font-semibold text-rose-600 uppercase tracking-wider">Dead Items (last 20)</h2>
+  </div>
+  <table class="w-full text-sm">
+    <thead class="bg-rose-50">
+      <tr class="text-left text-xs text-slate-400 uppercase tracking-wider">
+        <th class="px-6 py-3">ID</th>
+        <th class="px-6 py-3">Brand</th>
+        <th class="px-6 py-3">Phone</th>
+        <th class="px-6 py-3">Channel</th>
+        <th class="px-6 py-3">Attempts</th>
+        <th class="px-6 py-3">Error</th>
+        <th class="px-6 py-3">Created</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-50">
+      {% for item in summary.dead_items %}
+      <tr class="text-slate-700">
+        <td class="px-6 py-3 font-mono text-xs text-slate-400">{{ item.id }}</td>
+        <td class="px-6 py-3 text-xs">{{ item.brand_id or "—" }}</td>
+        <td class="px-6 py-3 font-mono text-xs">{{ item.phone }}</td>
+        <td class="px-6 py-3 text-xs">{{ item.channel }}</td>
+        <td class="px-6 py-3 text-xs text-rose-500">{{ item.attempts }}</td>
+        <td class="px-6 py-3 text-xs text-slate-400 max-w-xs truncate">{{ item.error_log or "—" }}</td>
+        <td class="px-6 py-3 text-xs text-slate-400">{{ item.created_at[:16] if item.created_at else "—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-12 text-center text-slate-400 text-sm">
+  No dead items — all retries are healthy.
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>setTimeout(() => location.reload(), 60000);</script>
+{% endblock %}

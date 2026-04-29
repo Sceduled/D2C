@@ -1,0 +1,85 @@
+{% extends "admin/base.html" %}
+{% set active = "customers" %}
+{% block title %}Customers — D2C Admin{% endblock %}
+{% block heading %}Customer Lookup{% endblock %}
+
+{% block content %}
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+  <!-- Phone lookup -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+    <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wider mb-4">Phone Lookup</h2>
+    <form hx-get="/admin/ui/customers/lookup"
+          hx-target="#customer-result"
+          hx-trigger="submit"
+          class="flex gap-2 mb-5">
+      <input name="phone" placeholder="+919876543210" required
+             class="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-400 outline-none"/>
+      <button type="submit"
+              class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+        Lookup
+      </button>
+    </form>
+    <div id="customer-result" class="text-sm text-slate-400">Enter a phone number to look up a profile.</div>
+  </div>
+
+  <!-- Suppress phone -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+    <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wider mb-4">Suppress Phone</h2>
+    <p class="text-sm text-slate-500 mb-4">
+      Marks all active sequences for this phone as suppressed and adds to blacklist.
+    </p>
+    <form hx-post="/admin/ui/phones/suppress"
+          hx-target="#suppress-result"
+          hx-trigger="submit"
+          class="flex gap-2 mb-4">
+      <input name="phone" placeholder="+919876543210" required
+             class="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-400 outline-none"/>
+      <button type="submit"
+              class="bg-rose-600 text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-rose-700 transition-colors">
+        Suppress
+      </button>
+    </form>
+    <div id="suppress-result"></div>
+  </div>
+
+</div>
+
+<!-- Consent management -->
+<div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mt-8">
+  <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wider mb-4">Consent Management</h2>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div>
+      <p class="text-xs text-slate-500 mb-3">Record consent manually</p>
+      <form hx-post="/admin/ui/consent/record"
+            hx-target="#consent-result"
+            class="flex flex-wrap gap-2">
+        <input name="phone" placeholder="+919876543210" required
+               class="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-400 outline-none w-44"/>
+        <input name="source" placeholder="manual_admin" value="manual_admin"
+               class="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-400 outline-none w-32"/>
+        <button type="submit"
+                class="bg-teal-600 text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-teal-700 transition-colors">
+          Record
+        </button>
+      </form>
+    </div>
+    <div>
+      <p class="text-xs text-slate-500 mb-3">Revoke consent</p>
+      <form hx-post="/admin/ui/consent/revoke"
+            hx-target="#consent-result"
+            class="flex flex-wrap gap-2">
+        <input name="phone" placeholder="+919876543210" required
+               class="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-400 outline-none w-44"/>
+        <button type="submit"
+                class="bg-rose-600 text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-rose-700 transition-colors">
+          Revoke
+        </button>
+      </form>
+    </div>
+  </div>
+  <div id="consent-result" class="mt-4 text-sm"></div>
+</div>
+
+{% endblock %}

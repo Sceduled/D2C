@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>D2C Recovery Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+         background: #f4f6f9; color: #1a1a2e; }
+  header { background: #1a1a2e; color: #fff; padding: 18px 32px;
+           display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  header h1 { font-size: 1.2rem; font-weight: 600; flex: 1; }
+  header .controls { display: flex; align-items: center; gap: 12px; }
+  select { padding: 6px 12px; border-radius: 6px; border: none;
+           background: #2d2d4e; color: #fff; font-size: 0.9rem; cursor: pointer; }
+  .btn { padding: 7px 14px; border-radius: 6px; border: none; cursor: pointer;
+         font-size: 0.85rem; font-weight: 600; text-decoration: none; display: inline-block; }
+  .btn-outline { background: transparent; border: 1px solid #4a4a6e; color: #c0c0e0; }
+  .btn-outline:hover { background: #2d2d4e; }
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 20px; }
+
+  /* KPI cards */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+              gap: 16px; margin-bottom: 28px; }
+  .card { background: #fff; border-radius: 12px; padding: 20px 24px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .card .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: .06em;
+                 color: #888; margin-bottom: 8px; }
+  .card .value { font-size: 1.9rem; font-weight: 700; color: #1a1a2e; }
+  .card .value.green  { color: #16a34a; }
+  .card .value.blue   { color: #2563eb; }
+  .card .value.orange { color: #d97706; }
+
+  /* Charts */
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr 1fr;
+                 gap: 20px; margin-bottom: 28px; }
+  @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card { background: #fff; border-radius: 12px; padding: 20px;
+                box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .chart-card h2 { font-size: 0.82rem; text-transform: uppercase; letter-spacing: .05em;
+                   color: #888; margin-bottom: 16px; }
+
+  /* Table */
+  .table-card { background: #fff; border-radius: 12px; padding: 20px;
+                box-shadow: 0 1px 4px rgba(0,0,0,.08); overflow-x: auto; }
+  .table-card h2 { font-size: 0.82rem; text-transform: uppercase; letter-spacing: .05em;
+                   color: #888; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+  th { text-align: left; padding: 8px 12px; border-bottom: 2px solid #e5e7eb;
+       font-weight: 600; color: #555; }
+  td { padding: 9px 12px; border-bottom: 1px solid #f0f0f0; }
+  tr:last-child td { border-bottom: none; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 12px;
+           font-size: 0.75rem; font-weight: 600; }
+  .badge.active      { background: #fef3c7; color: #d97706; }
+  .badge.suppressed  { background: #dbeafe; color: #1d4ed8; }
+  .badge.blacklisted { background: #fee2e2; color: #dc2626; }
+  .empty { text-align: center; color: #aaa; padding: 32px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Recovery Dashboard</h1>
+  <div class="controls">
+    <select id="brandSelect" onchange="loadData()">
+      <option value="demo_haircare" {% if brand_id == 'demo_haircare' %}selected{% endif %}>TressaLab (demo_haircare)</option>
+    </select>
+    <a id="exportBtn" href="#" class="btn btn-outline" onclick="downloadCsv(event)">Export CSV</a>
+  </div>
+</header>
+
+<main>
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="card"><div class="label">Total Sequences</div><div class="value" id="kpiTotal">—</div></div>
+    <div class="card"><div class="label">Recovered</div><div class="value green" id="kpiRecovered">—</div></div>
+    <div class="card"><div class="label">Recovery Rate</div><div class="value blue" id="kpiRate">—</div></div>
+    <div class="card"><div class="label">Revenue Recovered (₹)</div><div class="value green" id="kpiRevenue">—</div></div>
+    <div class="card"><div class="label">In Chat Now</div><div class="value blue" id="kpiInChat">—</div></div>
+    <div class="card"><div class="label">Handed Off</div><div class="value orange" id="kpiHandedOff">—</div></div>
+    <div class="card"><div class="label">Opt-outs</div><div class="value orange" id="kpiOptOuts">—</div></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h2>Message Delivery by Step</h2>
+      <canvas id="chartSteps" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <h2>New Sequences — Last 14 Days</h2>
+      <canvas id="chartDays" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <h2>Sequence Status</h2>
+      <canvas id="chartStatus" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- Recent sequences table -->
+  <div class="table-card">
+    <h2>Recent Sequences (last 20)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Customer</th><th>Event</th><th>Cart Value</th><th>Status</th><th>Created</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr><td colspan="6" class="empty">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+let chartSteps, chartDays, chartStatus;
+
+function brandId() {
+  return document.getElementById('brandSelect').value;
+}
+
+async function loadData() {
+  const res = await fetch(`/api/analytics/${brandId()}`);
+  const d = await res.json();
+  renderKpis(d.totals);
+  renderStepChart(d.steps);
+  renderDayChart(d.by_day);
+  renderStatusChart(d.totals);
+  renderTable(d.recent);
+}
+
+function renderKpis(t) {
+  document.getElementById('kpiTotal').textContent     = t.total;
+  document.getElementById('kpiRecovered').textContent  = t.suppressed;
+  document.getElementById('kpiRate').textContent      = t.recovery_rate_pct + '%';
+  document.getElementById('kpiRevenue').textContent   = '₹' + Number(t.recovered_revenue).toLocaleString('en-IN');
+  document.getElementById('kpiInChat').textContent    = t.in_conversation;
+  document.getElementById('kpiHandedOff').textContent = t.handed_off;
+  document.getElementById('kpiOptOuts').textContent   = t.opt_outs;
+}
+
+function renderStepChart(steps) {
+  // Group by step number; voice (step 4) gets a different color
+  const stepNums = [...new Set(steps.map(s => s.step))].sort((a,b)=>a-b);
+  const labels   = stepNums.map(n => n === 4 ? 'Step 4 (Voice)' : `Step ${n}`);
+  const attempted = stepNums.map(n => steps.filter(s=>s.step===n).reduce((a,s)=>a+s.sent,0));
+  const success   = stepNums.map(n => steps.filter(s=>s.step===n).reduce((a,s)=>a+s.success,0));
+  const bgColors  = stepNums.map(n => n === 4 ? '#fdba74' : '#93c5fd');
+  const fgColors  = stepNums.map(n => n === 4 ? '#ea580c' : '#2563eb');
+
+  if (chartSteps) chartSteps.destroy();
+  chartSteps = new Chart(document.getElementById('chartSteps'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Attempted', data: attempted, backgroundColor: bgColors },
+        { label: 'Delivered', data: success,   backgroundColor: fgColors },
+      ]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } },
+               scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+  });
+}
+
+function renderDayChart(byDay) {
+  if (chartDays) chartDays.destroy();
+  chartDays = new Chart(document.getElementById('chartDays'), {
+    type: 'line',
+    data: {
+      labels: byDay.map(d => d.date),
+      datasets: [{ label: 'Sequences', data: byDay.map(d => d.count),
+                   borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,.1)',
+                   fill: true, tension: 0.3 }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } },
+               scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+  });
+}
+
+function renderStatusChart(t) {
+  if (chartStatus) chartStatus.destroy();
+  chartStatus = new Chart(document.getElementById('chartStatus'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Active', 'Recovered', 'In Chat', 'Handed Off', 'Opted Out'],
+      datasets: [{ data: [t.active, t.suppressed, t.in_conversation, t.handed_off, t.opt_outs],
+                   backgroundColor: ['#fbbf24', '#2563eb', '#34d399', '#f97316', '#f87171'],
+                   borderWidth: 0 }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+  });
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById('tableBody');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty">No sequences yet. Run demo.py to get started.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.id}</td>
+      <td>${r.name}</td>
+      <td>${r.event}</td>
+      <td>${r.cart_value ? '₹' + Number(r.cart_value).toLocaleString('en-IN') : '—'}</td>
+      <td><span class="badge ${r.status}">${r.status}</span></td>
+      <td>${r.created_at}</td>
+    </tr>`).join('');
+}
+
+function downloadCsv(e) {
+  e.preventDefault();
+  window.location.href = `/api/analytics/${brandId()}/export.csv`;
+}
+
+loadData();
+</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+{
+  "brand_name": "TressaLab",
+  "brand_voice": "Warm, expert, no-hype. Talks like a knowledgeable friend who happens to be a trichologist. Uses 'you' not 'we'. Avoids exclamation marks.",
+  "product_logic": "We sell a 3-product hair-care kit: (1) DHT Blocker tablet — for hair thinning and pattern hair fall, taken daily for 90 days minimum to see results; (2) Scalp Serum — applied at night, helps with dryness and improves DHT Blocker absorption; (3) Biotin Gummies — daily supplement supporting overall hair quality. Customers who pair the DHT Blocker WITH the Scalp Serum see results 40% faster than DHT Blocker alone. Quiz questions cover: scalp_type (dry/oily/normal), concern (thinning/breakage/dandruff/dullness), age_band (under_25/25_35/35_45/45_plus), duration_of_concern.",
+
+  "product_graph": {
+    "dht_blocker": {
+      "name": "DHT Blocker Tablet",
+      "category": "oral_treatment",
+      "concern": ["thinning", "pattern_hair_fall"],
+      "pairs_with": ["scalp_serum"],
+      "synergy": "Scalp Serum improves DHT Blocker absorption — results arrive 40% faster when paired",
+      "standalone_weakness": "Works alone but slower. Dry scalp customers especially benefit from adding the Serum.",
+      "leads_to_at_days": {"biotin_gummies": 45},
+      "reorder_at_days": 90,
+      "price_inr": 1299
+    },
+    "scalp_serum": {
+      "name": "Scalp Serum",
+      "category": "topical",
+      "concern": ["dry_scalp", "dandruff", "absorption"],
+      "pairs_with": ["dht_blocker"],
+      "synergy": "Boosts DHT Blocker absorption, reduces dryness, improves scalp environment for regrowth",
+      "standalone_value": "Works alone for dryness and dandruff. Maximum value when paired with DHT Blocker.",
+      "leads_to_at_days": {},
+      "reorder_at_days": 60,
+      "price_inr": 899
+    },
+    "biotin_gummies": {
+      "name": "Biotin Gummies",
+      "category": "supplement",
+      "concern": ["overall_hair_quality", "brittle_nails", "texture"],
+      "pairs_with": ["dht_blocker", "scalp_serum"],
+      "synergy": "Adds internal nutrition support — customers on the full 3-product kit report better texture and less breakage by week 8",
+      "standalone_value": "Good for general hair health and nail quality. Not a DHT blocker — different mechanism.",
+      "leads_to_at_days": {},
+      "reorder_at_days": 30,
+      "price_inr": 699
+    }
+  },
+
+  "checkout_url": "https://tressalab.myshopify.com/cart",
+  "language": "English",
+  "advisor_name": "Meera",
+  "advisor_intro": "Meera here from TressaLab",
+  "voice_enabled": true,
+  "voice_consent_required": true,
+  "consent_required": false,
+  "email_fallback_enabled": false,
+  "api_key": "demo-key-1234",
+
+  "whatsapp_templates": {
+    "step_0": {
+      "campaign_name": "cart_recovery_intro_v1",
+      "note": "Template body: Hi {{1}}, {{2}} — params: [customer_name, ai_message]"
+    }
+  },
+  "timezone": "Asia/Kolkata",
+  "send_window_start": 9,
+  "send_window_end": 21,
+  "max_messages_per_day": 5,
+  "max_conversation_turns": 10,
+  "replenishment_delay_days": 45,
+  "forbidden_words": [],
+  "human_handoff_email": "",
+
+  "ab_test": {
+    "enabled": false,
+    "variants": ["control", "variant_a"],
+    "weights": [50, 50]
+  },
+
+  "crm": {
+    "provider": null,
+
+    "hubspot_example": {
+      "provider": "hubspot",
+      "api_key": "pat-na1-...",
+      "pipeline_id": "default",
+      "deal_stage_active": "appointmentscheduled",
+      "deal_stage_recovered": "closedwon",
+      "deal_stage_handoff": "decisionmakerboughtin"
+    },
+
+    "zoho_example": {
+      "provider": "zoho",
+      "api_key": "<zoho-oauth-access-token>",
+      "data_center": "in"
+    },
+
+    "webhook_example": {
+      "provider": "webhook",
+      "webhook_url": "https://hooks.zapier.com/hooks/catch/...",
+      "webhook_secret": ""
+    }
+  }
+}
