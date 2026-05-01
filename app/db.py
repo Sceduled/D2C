@@ -541,6 +541,36 @@ def get_active_sequence_ids_by_phone(phone: str) -> list[int]:
         return [row["id"] for row in rows]
 
 
+def get_quiz_answers_by_phone(phone: str) -> dict:
+    """Quiz answers from the most recent quiz_completed sequence (any status — answers don't expire)."""
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT intent_json FROM sequences "
+            "WHERE phone = ? AND intent_event = 'quiz_completed' "
+            "ORDER BY id DESC LIMIT 1",
+            (phone,),
+        ).fetchone()
+    if not row or not row["intent_json"]:
+        return {}
+    try:
+        return json.loads(row["intent_json"]).get("quiz_answers") or {}
+    except Exception:
+        return {}
+
+
+def get_active_quiz_sequence_id_by_phone(phone: str) -> int | None:
+    """ID of any active/in_conversation quiz_completed sequence for this phone."""
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT id FROM sequences "
+            "WHERE phone = ? AND intent_event = 'quiz_completed' "
+            "AND status IN ('active', 'in_conversation') "
+            "ORDER BY id DESC LIMIT 1",
+            (phone,),
+        ).fetchone()
+    return row["id"] if row else None
+
+
 def suppress_by_phone(phone: str) -> int:
     """Mark all active/in_conversation sequences for this phone as suppressed."""
     with _conn() as conn:

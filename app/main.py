@@ -63,6 +63,7 @@ from app.db import (
     save_strategy_to_sequence, get_strategy_from_sequence,
     record_consent, has_consent, revoke_consent,
     log_handoff, log_hot_lead_signal,
+    get_quiz_answers_by_phone, get_active_quiz_sequence_id_by_phone,
 )
 from app.guardrails import validate
 from app.intent_parser import (
@@ -212,6 +213,19 @@ def _intake(intent: IntentSignal) -> dict:
                 "sequence_id": None,
                 "send_result": {"status": "blocked_no_consent"},
             }
+
+    # Quiz enrichment — if cart event and customer previously filled a quiz, merge their
+    # answers in so every downstream system (message gen, strategist, profile) uses them.
+    # Suppress the quiz sequence if still running — one sequence is enough.
+    if intent.event_type == "cart_abandoned" and phone and not intent.quiz_answers:
+        prior_answers = get_quiz_answers_by_phone(phone)
+        if prior_answers:
+            intent.quiz_answers = prior_answers
+            quiz_seq_id = get_active_quiz_sequence_id_by_phone(phone)
+            if quiz_seq_id:
+                set_sequence_status(quiz_seq_id, "suppressed")
+                from app.scheduler import cancel_sequence as _cancel_quiz
+                _cancel_quiz(quiz_seq_id)
 
     # Idempotency guard — prevent duplicate sequences from duplicate webhooks
     idem_key = _make_idempotency_key(brand_id, intent.customer_phone, intent.event_type, intent)
