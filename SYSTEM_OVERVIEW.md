@@ -41,6 +41,17 @@ In short: a quiz lead gives the AI far more signal to work with than a cold cart
 
 Both entry points flow into the same pipeline from Step 2 onwards.
 
+### When a Customer Does Both (Quiz + Cart)
+
+If the same customer fills the quiz *and then* abandons a cart, the system merges the two signals instead of running two separate sequences:
+
+1. When the cart webhook arrives, the system looks up any prior quiz sequence for that phone
+2. The quiz answers (`concern`, `age_band`, `duration_of_concern` etc.) are merged into the cart's intent
+3. The quiz sequence is suppressed and its scheduled jobs cancelled — only one sequence continues
+4. The result: a single cart recovery sequence that knows both **what they left in the cart** and **why they came to the site** — the most personalized possible combination
+
+Example: Priya filled the quiz (`concern=hairfall`, `age_band=25_35`, `duration=2 years`) and then left DHT Blocker in her cart. Without merging, the cart message would just say "you left DHT Blocker behind." With merging, it says "you mentioned you've been dealing with hairfall for 2 years — DHT Blocker is specifically formulated for that."
+
 ---
 
 ## How It Works, Step by Step
@@ -144,7 +155,7 @@ Three signals are checked immediately, in priority order:
 **3. Hot Lead** ("how do I pay", "ready to order", "checkout", "buy now", "what's the price")
 → Brand alerted immediately. The AI continues the conversation and removes all friction — one link, one clear instruction.
 
-**If none of the above**, the conversation engine generates a reply using LLaMA 70B:
+**If none of the above**, the conversation engine generates a reply:
 
 - Reads the full conversation history (last 10 turns)
 - Detects the customer's language from Unicode script ranges (Hindi, Tamil, Bengali, Telugu, Kannada, Malayalam, Gujarati, Punjabi) and mirrors it
@@ -156,6 +167,23 @@ Three signals are checked immediately, in priority order:
   - *"Does it work?"* → honest answer + curiosity question, not a claim
   - *"I'll think about it"* → "I'm just curious — is there one specific thing you're unsure about?"
   - *"I've tried things before"* → "what didn't work? helps me understand if this would actually be different"
+
+**Smart Reasoning Tier:** The system automatically selects between two AI tiers per reply:
+
+| Tier | Model | When it's used |
+|---|---|---|
+| Fast | LLaMA 70B (Groq) | First-time customer, simple questions, conversation ≤ 4 turns |
+| Reasoning | DeepSeek R1 (Groq) | Returning customer, prior objections on record, OBJECTING/CONSIDERING stage, conversation > 4 turns |
+
+The reasoning tier uses extended chain-of-thought thinking before generating the reply — handling complex objection sequences, multi-session context, and skeptical customers significantly better. The thinking process is stripped before sending; the customer only receives the final message.
+
+**Structured Output:** Every AI reply returns a JSON object — not just a message string:
+
+```json
+{ "stage": "CONSIDERING", "emotion": "skeptical", "message": "Honestly, 2 years is a long time..." }
+```
+
+`stage` and `emotion` are logged internally. They feed into future strategy decisions — if a customer is `OBJECTING` across sessions, the Strategist knows to open with trust-building on the next sequence rather than pitch.
 
 The reply is sent back on WhatsApp within seconds. The conversation turn is stored. The preferred send hour is updated from the customer's reply timestamp.
 
